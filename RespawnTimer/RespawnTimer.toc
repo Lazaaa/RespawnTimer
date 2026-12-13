@@ -3,7 +3,7 @@
 ## Notes: Countdown bars until the mobs you killed respawn (built-in respawn times). /rpt
 ## Notes-zhCN: 显示被击杀怪物重生前的倒计时 (内置重生时间)。/rpt
 ## Author: Kharon
-## Version: 1.2.0
+## Version: 1.2.1
 ## SavedVariables: RespawnTimerDB
 Locale.lua
 Data.lua

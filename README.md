@@ -1,3 +1,5 @@
+<img src="images/icon.png" width="128" align="right" alt="RespawnTimer icon">
+
 # RespawnTimer (Emberveil / WoW 1.12)
 
 *World of Warcraft 1.12 addon, made for the Emberveil server (UE5 client).*  
