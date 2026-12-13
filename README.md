@@ -4,15 +4,20 @@
 
 Countdown bars until the mobs you killed respawn. Several timers can run at once.
 
-1. Set the respawn time of a mob once: `/rpt add 5:00 Hogger` (or target it and type `/rpt add 5:00`).
-2. Kill it: a bar starts counting down. When it reaches zero you get a chat message, a raid warning text and a sound.
+Kill a mob and a bar starts counting down until it respawns. The respawn times of about 6,600 creatures are built in (from pfQuest's database); your own `/rpt add` times always win. When a bar reaches zero you get a chat message, a raid warning text and a sound.
+
+- **+ target** button (or `/rpt start`) in a fight: the countdown starts when your target dies. Mobs with no known time get the default (5:00, `/rpt default`).
+- Own time for a mob: `/rpt add 5:00 Hogger` (or target it and type `/rpt add 5:00`).
 
 | Command | |
 |---|---|
 | `/rpt add <time> [name]` | set a respawn time (no name = your target). Times: `300`, `5:00`, `1:30:00`, `5m`, `1h30m` |
 | `/rpt del [name]` | forget a mob |
-| `/rpt start [name]` | start its timer now (someone else killed it) - or the **+ target** button |
+| `/rpt start [name]` | start its timer (your living target: when it dies) - or the **+ target** button |
 | `/rpt list` | mobs you set up |
+| `/rpt time [name]` | the respawn time the addon knows |
+| `/rpt auto` | timer for every killed mob (on by default) |
+| `/rpt default <time>` | time for mobs with no known respawn |
 | `/rpt clear` | stop all timers |
 | `/rpt show` / `hide` / `autohide` / `lock` / `reset` / `sound` | window options |
 
@@ -30,3 +35,7 @@ MIT - see [LICENSE](LICENSE).
 ## Releases
 
 Releases are made automatically: raise `## Version:` in `RespawnTimer/RespawnTimer.toc` and push to `main`.
+
+## Credits
+
+Respawn times: [pfQuest](https://github.com/shagu/pfQuest) database (MIT, (c) Shagu).
