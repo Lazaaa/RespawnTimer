@@ -69,7 +69,7 @@ MIT - see [LICENSE](LICENSE).
 
 ## Releases
 
-Releases are made automatically: raise `## Version:` in `RespawnTimer/RespawnTimer.toc` and push to `main`.
+Releases are made automatically: every push to `main` that changes the `RespawnTimer` folder publishes the next 1.3.x version (1.3.1, 1.3.2, ...) and writes it into `RespawnTimer.toc`. To start a new line, set a version that has no release yet (e.g. `1.4.0`) in the TOC.
 
 ## Credits
 
