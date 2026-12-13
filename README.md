@@ -21,8 +21,12 @@ Running timers are lost on /reload or logout.
 
 ## Installation
 
-Copy the `RespawnTimer` folder into `Interface\AddOns` and restart the game.
+Download the latest zip from [Releases](../../releases/latest) and extract it into `Interface\AddOns` (or copy the `RespawnTimer` folder there), then restart the game.
 
 ## License
 
 MIT - see [LICENSE](LICENSE).
+
+## Releases
+
+Releases are made automatically: raise `## Version:` in `RespawnTimer/RespawnTimer.toc` and push to `main`.
