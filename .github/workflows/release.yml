@@ -1,19 +1,24 @@
 name: Release
 
-# Every push to main: if the version in RespawnTimer.toc has no release yet,
-# zip the addon folder and publish it as release v<version>.
-# To make a new release, raise "## Version:" in RespawnTimer/RespawnTimer.toc.
+# Every push to main that changes the addon makes a new release, stepping the
+# patch number of the 1.3.x line: 1.3.0 -> 1.3.1 -> 1.3.2 ...
+# The new version is written back into RespawnTimer/RespawnTimer.toc.
+# If the TOC already holds a version that has no release yet (e.g. you set
+# 1.4.0 by hand), that version is released as it is.
 
 on:
   push:
     branches: [main]
     paths:
       - "RespawnTimer/**"
-      - ".github/workflows/release.yml"
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -21,39 +26,48 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Read version
+      - name: Pick the version
         id: version
-        run: |
-          v=$(grep -m1 '^## Version:' RespawnTimer/RespawnTimer.toc | sed 's/^## Version:[[:space:]]*//' | tr -d '\r[:space:]')
-          if [ -z "$v" ]; then echo "No version in the TOC" >&2; exit 1; fi
-          echo "version=$v" >> "$GITHUB_OUTPUT"
-          echo "Version: $v"
-
-      - name: Skip if already released
-        id: check
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "v${{ steps.version.outputs.version }}" > /dev/null 2>&1; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "v${{ steps.version.outputs.version }} is already released."
+          toc=RespawnTimer/RespawnTimer.toc
+          cur=$(grep -m1 '^## Version:' "$toc" | sed 's/^## Version:[[:space:]]*//' | tr -d '\r[:space:]')
+          if [ -z "$cur" ]; then echo "No version in the TOC" >&2; exit 1; fi
+          if gh release view "v$cur" > /dev/null 2>&1; then
+            # already released: next patch of the 1.3.x line
+            last=$(gh release list --limit 200 --json tagName --jq '.[].tagName' \
+                   | grep -E '^v1\.3\.[0-9]+$' | sed 's/^v1\.3\.//' | sort -n | tail -1)
+            [ -z "$last" ] && last=-1
+            new="1.3.$((last + 1))"
+            sed -i "s/^## Version:.*/## Version: $new/" "$toc"
+            echo "bumped=true" >> "$GITHUB_OUTPUT"
           else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
+            new="$cur"
+            echo "bumped=false" >> "$GITHUB_OUTPUT"
           fi
+          echo "version=$new" >> "$GITHUB_OUTPUT"
+          echo "Version: $new"
+
+      - name: Write the new version back
+        if: steps.version.outputs.bumped == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add RespawnTimer/RespawnTimer.toc
+          git commit -m "Version ${{ steps.version.outputs.version }}"
+          git push
 
       - name: Build zip
-        if: steps.check.outputs.exists == 'false'
-        run: |
-          zip -r "RespawnTimer-${{ steps.version.outputs.version }}.zip" RespawnTimer
+        run: zip -r "RespawnTimer-${{ steps.version.outputs.version }}.zip" RespawnTimer
 
       - name: Publish release
-        if: steps.check.outputs.exists == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           v="${{ steps.version.outputs.version }}"
           printf '%s\n' \
-            "Countdown bars until the mobs you killed respawn (WoW 1.12 / Emberveil)." \
+            "Countdown bars until the mobs you killed, and the herbs, veins and chests you gathered, respawn (WoW 1.12 / Emberveil)." \
             "" \
             "Install: extract the zip into \`Interface\\AddOns\` (it contains the \`RespawnTimer\` folder)." \
             "" \
@@ -61,4 +75,4 @@ jobs:
           gh release create "v$v" "RespawnTimer-$v.zip" \
             --title "RespawnTimer $v" \
             --notes-file notes.md \
-            --target "${{ github.sha }}"
+            --target "$(git rev-parse HEAD)"
