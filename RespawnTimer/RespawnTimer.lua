@@ -23,6 +23,20 @@ local pending = {}       -- armed with "+ target": lower(name) -> { name, durati
 local bars = {}
 
 local function msg(t) DEFAULT_CHAT_FRAME:AddMessage("|cffffd200RespawnTimer:|r " .. t) end
+
+-- texts: English, or Chinese on a zhCN client / after /rpt lang zh
+local function lang()
+    if RespawnTimerDB and RespawnTimerDB.lang then return RespawnTimerDB.lang end
+    if GetLocale and GetLocale() == "zhCN" then return "zh" end
+    return "en"
+end
+local function L(key, a, b, c)
+    local t = RespawnTimerLocale and (RespawnTimerLocale[lang()] or RespawnTimerLocale.en)
+    local s = (t and t[key]) or (RespawnTimerLocale and RespawnTimerLocale.en[key]) or key
+    if a ~= nil then return string.format(s, a, b, c) end
+    return s
+end
+local function onoff(v) if v then return L("ON") end return L("OFF") end
 local function lower(s) return string.lower(s or "") end
 local function trim(s)
     s = string.gsub(s or "", "^%s+", "")
@@ -102,7 +116,7 @@ headBg:SetHeight(HEAD_H)
 headBg:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, 0)
 local headText = anchor:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 headText:SetPoint("LEFT", anchor, "LEFT", 4, 0)
-headText:SetText("Respawn timers")
+headText:SetText(L("HEADER"))
 -- "start" button: starts the timer of your current target by hand
 local plus = CreateFrame("Button", nil, anchor)
 plus:SetWidth(44)
@@ -117,12 +131,12 @@ plusBg:SetHeight(HEAD_H)
 plusBg:SetPoint("TOPLEFT", plus, "TOPLEFT", 0, 0)
 local plusText = plus:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 plusText:SetPoint("CENTER", plus, "CENTER", 0, 0)
-plusText:SetText("+ target")
+plusText:SetText(L("TARGET_BTN"))
 plus:SetScript("OnClick", function() SlashCmdList["RESPAWNTIMER"]("start") end)
 plus:SetScript("OnEnter", function()
     GameTooltip:SetOwner(this, "ANCHOR_RIGHT")
-    GameTooltip:SetText("Start the timer of your target", 1, 0.82, 0)
-    GameTooltip:AddLine("(known respawn time, or the default 5:00)", 0.8, 0.8, 0.8)
+    GameTooltip:SetText(L("TARGET_TIP"), 1, 0.82, 0)
+    GameTooltip:AddLine(L("TARGET_TIP2", fmt(db and db.defaultTime or 300)), 0.8, 0.8, 0.8)
     GameTooltip:Show()
 end)
 plus:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -190,8 +204,8 @@ local function makeBar(i)
         if not this.timer then return end
         GameTooltip:SetOwner(this, "ANCHOR_RIGHT")
         GameTooltip:SetText(this.timer.name, 1, 0.82, 0)
-        GameTooltip:AddLine("Respawn time: " .. fmt(this.timer.duration), 1, 1, 1)
-        GameTooltip:AddLine("Right-click: stop this timer", 0.7, 0.7, 0.7)
+        GameTooltip:AddLine(L("BAR_TIME", fmt(this.timer.duration)), 1, 1, 1)
+        GameTooltip:AddLine(L("BAR_STOP"), 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -258,10 +272,10 @@ anchor:SetScript("OnUpdate", function()
         local t = timers[k]
         if t.start + t.duration <= now then
             table.remove(timers, k)
-            msg("|cff40ff40" .. t.name .. " has respawned.|r")
+            msg("|cff40ff40" .. L("RESPAWNED", t.name) .. "|r")
             if db.sound ~= false then PlaySound("RaidWarning") end
             if RaidWarningFrame and RaidWarningFrame.AddMessage then
-                pcall(RaidWarningFrame.AddMessage, RaidWarningFrame, t.name .. " respawned", 0.3, 1, 0.3)
+                pcall(RaidWarningFrame.AddMessage, RaidWarningFrame, L("RESPAWNED_SHORT", t.name), 0.3, 1, 0.3)
             end
         end
     end
@@ -343,6 +357,8 @@ local function init()
         db.shown = true
     end
     buildPatterns()
+    headText:SetText(L("HEADER"))
+    plusText:SetText(L("TARGET_BTN"))
     place(db.x or 0, db.y or 200)
     refresh()
 end
@@ -351,24 +367,17 @@ ev:SetScript("OnEvent", function()
         if arg1 == "RespawnTimer" then init() end
     elseif event == "PLAYER_LOGIN" then
         init()
-        msg("loaded. /rpt for help.")
+        msg(L("LOADED"))
     elseif event == "CHAT_MSG_COMBAT_HOSTILE_DEATH" then
         if ready and arg1 then onDeath(arg1) end
     end
 end)
 
 local function help()
-    msg("commands:")
-    DEFAULT_CHAT_FRAME:AddMessage("  /rpt add 5:00 Mob Name - set a respawn time (no name = your target)")
-    DEFAULT_CHAT_FRAME:AddMessage("  /rpt del Mob Name - forget a mob")
-    DEFAULT_CHAT_FRAME:AddMessage("  /rpt start [Mob Name] - start its timer now (no name = your target)")
-    DEFAULT_CHAT_FRAME:AddMessage("  /rpt list - the mobs you set up")
-    DEFAULT_CHAT_FRAME:AddMessage("  /rpt time [Mob Name] - the respawn time the addon knows")
-    DEFAULT_CHAT_FRAME:AddMessage("  /rpt auto - timer for every killed mob (on by default)")
-    DEFAULT_CHAT_FRAME:AddMessage("  /rpt default 5:00 - time used for mobs with no known respawn")
-    DEFAULT_CHAT_FRAME:AddMessage("  /rpt clear - stop all running timers")
-    DEFAULT_CHAT_FRAME:AddMessage("  /rpt show | hide | lock | reset | sound | autohide")
-    DEFAULT_CHAT_FRAME:AddMessage("  Times: 300, 5:00, 1:30:00, 5m, 1h30m")
+    msg(L("COMMANDS"))
+    local keys = { "H_ADD", "H_DEL", "H_START", "H_LIST", "H_TIME", "H_AUTO", "H_DEFAULT", "H_CLEAR", "H_WINDOW", "H_LANG", "H_TIMES" }
+    local i
+    for i = 1, getn(keys) do DEFAULT_CHAT_FRAME:AddMessage(L(keys[i])) end
 end
 
 SLASH_RESPAWNTIMER1 = "/rpt"
@@ -382,31 +391,31 @@ SlashCmdList["RESPAWNTIMER"] = function(text)
     if cmd == "add" or cmd == "set" then
         local _, _, t, name = string.find(rest, "^(%S+)%s*(.-)$")
         local duration = parseTime(t)
-        if not duration or duration <= 0 then msg("give a time, e.g. /rpt add 5:00 Mob Name") return end
+        if not duration or duration <= 0 then msg(L("NEED_TIME")) return end
         name = trim(name or "")
         if name == "" then name = UnitName("target") end
-        if not name or name == "" then msg("give a mob name or target the mob.") return end
+        if not name or name == "" then msg(L("NEED_NAME")) return end
         local old = findMob(name)
         if old then db.mobs[old] = nil end
         db.mobs[name] = duration
-        msg(name .. ": respawn " .. fmt(duration) .. ". Its timer starts when it dies.")
+        msg(L("SET", name, fmt(duration)))
     elseif cmd == "del" or cmd == "remove" then
         local name = findMob(rest ~= "" and rest or UnitName("target"))
-        if name then db.mobs[name] = nil msg(name .. " removed.") else msg("not in the list: " .. rest) end
+        if name then db.mobs[name] = nil msg(L("REMOVED", name)) else msg(L("NOT_IN_LIST", rest)) end
     elseif cmd == "start" then
         local who = rest ~= "" and rest or UnitName("target")
-        if not who then msg("give a mob name or target the mob.") return end
+        if not who then msg(L("NEED_NAME")) return end
         local name, duration = respawnOf(who)
         if not name then
             -- unknown mob: the default time, set its own with /rpt add
             name, duration = who, db.defaultTime or 300
-            msg(who .. ": no known respawn time, using " .. fmt(duration) .. " (set it: /rpt add 5:00 " .. who .. ")")
+            msg(L("NO_TIME", who, fmt(duration), who))
         end
         -- your target still alive: the countdown starts when it dies
         local targetAlive = rest == "" and UnitExists and UnitExists("target") and not UnitIsDead("target")
         if targetAlive then
             pending[lower(name)] = { name = name, duration = duration }
-            msg(name .. ": the " .. fmt(duration) .. " countdown starts when it dies.")
+            msg(L("ARMED", name, fmt(duration)))
         else
             startTimer(name, duration)
         end
@@ -417,41 +426,46 @@ SlashCmdList["RESPAWNTIMER"] = function(text)
             any = true
             DEFAULT_CHAT_FRAME:AddMessage("  " .. k .. " - " .. fmt(v))
         end
-        if not any then msg("no mobs yet. /rpt add 5:00 Mob Name") end
+        if not any then msg(L("NO_MOBS")) end
+    elseif cmd == "lang" then
+        if rest == "zh" or rest == "en" then db.lang = rest end
+        headText:SetText(L("HEADER"))
+        plusText:SetText(L("TARGET_BTN"))
+        msg(L("LANG"))
     elseif cmd == "auto" then
         db.auto = (db.auto == false)
-        msg("timer for every killed mob with a known respawn time: " .. (db.auto and "on" or "off"))
+        msg(L("AUTO", onoff(db.auto)))
     elseif cmd == "default" then
         local d = parseTime(rest)
-        if not d or d <= 0 then msg("e.g. /rpt default 5:00") return end
+        if not d or d <= 0 then msg(L("DEFAULT_EX")) return end
         db.defaultTime = d
-        msg("default respawn time for unknown mobs: " .. fmt(d))
+        msg(L("DEFAULT_SET", fmt(d)))
     elseif cmd == "time" then
         local who = rest ~= "" and rest or UnitName("target")
         local name, d, src = respawnOf(who)
-        if name then msg(name .. ": " .. fmt(d) .. (src == "own" and " (your setting)" or " (database)"))
-        else msg((who or "?") .. ": unknown") end
+        if name then msg(L(src == "own" and "TIME_OWN" or "TIME_DB", name, fmt(d)))
+        else msg(L("UNKNOWN", who or "?")) end
     elseif cmd == "clear" then
         timers = {}
         refresh()
-        msg("timers stopped.")
+        msg(L("STOPPED"))
     elseif cmd == "show" then
         db.shown = true db.autoHide = false refresh()
     elseif cmd == "hide" then
         db.shown = false refresh()
     elseif cmd == "autohide" then
         db.autoHide = not db.autoHide
-        msg("hide when no timer runs: " .. (db.autoHide and "on" or "off"))
+        msg(L("AUTOHIDE", onoff(db.autoHide)))
         refresh()
     elseif cmd == "lock" then
         db.locked = not db.locked
-        msg(db.locked and "window locked." or "window unlocked.")
+        msg(db.locked and L("LOCKED") or L("UNLOCKED"))
     elseif cmd == "reset" then
         db.x, db.y = 0, 200
         place(0, 200)
     elseif cmd == "sound" then
         db.sound = (db.sound == false)
-        msg("sound: " .. (db.sound and "on" or "off"))
+        msg(L("SOUND", onoff(db.sound)))
     else
         help()
     end

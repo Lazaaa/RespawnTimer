@@ -18,6 +18,34 @@ Kill a mob and a bar starts counting down until it respawns. The respawn times o
 | `/rpt default <time>` | time for mobs with no known respawn |
 | `/rpt clear` | stop all timers |
 | `/rpt show` / `hide` / `autohide` / `lock` / `reset` / `sound` | window options |
+| `/rpt lang zh` / `lang en` | language (a Chinese client starts in Chinese) |
 
 Drag the header to move the window. Right-click a bar to stop that timer.
 Running timers are lost on /reload or logout.
+
+## 中文说明
+
+RespawnTimer 是一个魔兽世界 1.12 插件 (为 Emberveil 服务器制作)。击杀怪物后, 会出现一个倒计时条, 显示它多久后重生。可以同时运行多个计时。
+
+- 插件内置约 6600 种生物的重生时间 (来自 pfQuest 数据库)。你用 `/rpt add` 设置的时间始终优先。
+- 战斗中点击 **+ 目标** 按钮 (或 `/rpt start`): 倒计时在目标死亡时开始。没有已知时间的怪物使用默认时间 (5:00, 可用 `/rpt default` 修改)。
+- 倒计时结束时: 聊天提示、屏幕中央文字和声音提醒。
+- 拖动标题栏移动窗口, 右键点击计时条可停止该计时。
+- 中文客户端自动使用中文; 也可以用 `/rpt lang zh` 切换 (`/rpt lang en` 切回英文)。
+
+| 命令 | 说明 |
+|---|---|
+| `/rpt add <时间> [名称]` | 设置自己的重生时间 (不填名称 = 当前目标)。时间格式: `300`, `5:00`, `1:30:00`, `5m`, `1h30m` |
+| `/rpt del [名称]` | 删除一个怪物 |
+| `/rpt start [名称]` | 开始计时 (目标存活时: 在它死亡时开始) |
+| `/rpt list` | 你设置过的怪物 |
+| `/rpt time [名称]` | 插件已知的重生时间 |
+| `/rpt auto` | 每个被击杀的怪物都计时 (默认开启) |
+| `/rpt default <时间>` | 未知怪物使用的时间 |
+| `/rpt clear` | 停止所有计时 |
+| `/rpt show` / `hide` / `autohide` / `lock` / `reset` / `sound` | 窗口选项 |
+| `/rpt lang zh` / `lang en` | 语言 |
+
+**安装:** 从 [Releases](../../releases/latest) 下载 zip, 解压到 `Interface\AddOns`, 然后重启游戏。
+
+注意: 重新加载界面 (/reload) 或退出后, 正在运行的计时会丢失; 你设置的怪物列表会保留。
