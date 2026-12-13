@@ -9,6 +9,7 @@ Countdown bars until the mobs you killed respawn. Several timers can run at once
 
 Kill a mob and a bar starts counting down until it respawns. The respawn times of about 6,600 creatures are built in (from pfQuest's database); your own `/rpt add` times always win. When a bar reaches zero you get a chat message, a raid warning text and a sound.
 
+- **Herbs, mining veins and chests:** when you gather or open one, a bar shows when it is back, with the coordinates where you were (e.g. `Copper Vein (45,62)`). Respawn times of ~60 herbs, veins and chests are built in. `/rpt nodes` turns this off.
 - **+ target** button (or `/rpt start`) in a fight: the countdown starts when your target dies. Mobs with no known time get the default (5:00, `/rpt default`).
 - Own time for a mob: `/rpt add 5:00 Hogger` (or target it and type `/rpt add 5:00`).
 
@@ -20,6 +21,7 @@ Kill a mob and a bar starts counting down until it respawns. The respawn times o
 | `/rpt list` | mobs you set up |
 | `/rpt time [name]` | the respawn time the addon knows |
 | `/rpt auto` | timer for every killed mob (on by default) |
+| `/rpt nodes` | timers for gathered herbs, veins and chests (on by default) |
 | `/rpt default <time>` | time for mobs with no known respawn |
 | `/rpt clear` | stop all timers |
 | `/rpt show` / `hide` / `autohide` / `lock` / `reset` / `sound` | window options |
@@ -37,6 +39,7 @@ Download the latest zip from [Releases](../../releases/latest) and extract it in
 RespawnTimer 是一个魔兽世界 1.12 插件 (为 Emberveil 服务器制作)。击杀怪物后, 会出现一个倒计时条, 显示它多久后重生。可以同时运行多个计时。
 
 - 插件内置约 6600 种生物的重生时间 (来自 pfQuest 数据库)。你用 `/rpt add` 设置的时间始终优先。
+- **草药、矿脉和宝箱:** 采集或打开后, 计时条显示它何时重生, 并附带你所在的坐标 (例如 `铜矿脉 (45,62)`)。内置约 60 种草药、矿脉和宝箱的重生时间。可用 `/rpt nodes` 关闭。
 - 战斗中点击 **+ 目标** 按钮 (或 `/rpt start`): 倒计时在目标死亡时开始。没有已知时间的怪物使用默认时间 (5:00, 可用 `/rpt default` 修改)。
 - 倒计时结束时: 聊天提示、屏幕中央文字和声音提醒。
 - 拖动标题栏移动窗口, 右键点击计时条可停止该计时。
@@ -50,6 +53,7 @@ RespawnTimer 是一个魔兽世界 1.12 插件 (为 Emberveil 服务器制作)�
 | `/rpt list` | 你设置过的怪物 |
 | `/rpt time [名称]` | 插件已知的重生时间 |
 | `/rpt auto` | 每个被击杀的怪物都计时 (默认开启) |
+| `/rpt nodes` | 采集草药、矿脉和打开宝箱后计时 (默认开启) |
 | `/rpt default <时间>` | 未知怪物使用的时间 |
 | `/rpt clear` | 停止所有计时 |
 | `/rpt show` / `hide` / `autohide` / `lock` / `reset` / `sound` | 窗口选项 |

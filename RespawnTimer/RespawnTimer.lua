@@ -95,7 +95,15 @@ local function respawnOf(name)
         local t = RespawnTimerData[name]
         if t and t > 0 then return name, t, "db" end
     end
+    if RespawnTimerNodes then
+        local t = RespawnTimerNodes[name]
+        if t and t > 0 then return name, t, "db" end
+    end
     return nil
+end
+
+local function isNode(name)
+    return name and RespawnTimerNodes and RespawnTimerNodes[name] ~= nil
 end
 
 ----------------------------------------------------------------------
@@ -289,10 +297,45 @@ end)
 
 -- the window has to tick even when empty and hidden, so a hidden helper
 -- frame keeps the timers running
+-- herbs, veins and chests: the tooltip of the node under the mouse names
+-- it; when a loot window opens shortly after, the node was gathered
+local lastNode, lastNodeTime
+local function whereAmI()
+    if WorldMapFrame and WorldMapFrame:IsVisible() then return nil end
+    if SetMapToCurrentZone then SetMapToCurrentZone() end
+    local x, y = 0, 0
+    if GetPlayerMapPosition then x, y = GetPlayerMapPosition("player") end
+    if not x or (x == 0 and y == 0) then return nil end
+    return string.format("%d,%d", math.floor(x * 100 + 0.5), math.floor(y * 100 + 0.5))
+end
+
 local ticker = CreateFrame("Frame")
 ticker:SetScript("OnUpdate", function()
     if not anchor:IsVisible() and getn(timers) > 0 then refresh() end
+    if GameTooltip and GameTooltip:IsVisible() and GameTooltipTextLeft1 then
+        local t = GameTooltipTextLeft1:GetText()
+        if isNode(t) then
+            lastNode, lastNodeTime = t, GetTime()
+        end
+    end
 end)
+
+local function onLoot()
+    if not db or db.nodes == false then return end
+    if not lastNode or GetTime() - lastNodeTime > 8 then return end
+    local node = lastNode
+    lastNode = nil
+    local name, secs = respawnOf(node)
+    if not name then return end
+    local where = whereAmI()
+    local label = where and (name .. " (" .. where .. ")") or name
+    -- a vein can be mined more than once: restart its timer instead of adding one
+    local k
+    for k = getn(timers), 1, -1 do
+        if timers[k].name == label and GetTime() - timers[k].start < 120 then table.remove(timers, k) end
+    end
+    startTimer(label, secs)
+end
 
 ----------------------------------------------------------------------
 -- kill detection: "You have slain X!" and "X dies."
@@ -349,6 +392,7 @@ local ev = CreateFrame("Frame")
 ev:RegisterEvent("ADDON_LOADED")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("CHAT_MSG_COMBAT_HOSTILE_DEATH")
+ev:RegisterEvent("LOOT_OPENED")
 local ready = false
 local function init()
     if ready then return end
@@ -375,12 +419,14 @@ ev:SetScript("OnEvent", function()
         msg(L("LOADED"))
     elseif event == "CHAT_MSG_COMBAT_HOSTILE_DEATH" then
         if ready and arg1 then onDeath(arg1) end
+    elseif event == "LOOT_OPENED" then
+        if ready then onLoot() end
     end
 end)
 
 local function help()
     msg(L("COMMANDS"))
-    local keys = { "H_ADD", "H_DEL", "H_START", "H_LIST", "H_TIME", "H_AUTO", "H_DEFAULT", "H_CLEAR", "H_WINDOW", "H_LANG", "H_TIMES" }
+    local keys = { "H_ADD", "H_DEL", "H_START", "H_LIST", "H_TIME", "H_AUTO", "H_NODES", "H_DEFAULT", "H_CLEAR", "H_WINDOW", "H_LANG", "H_TIMES" }
     local i
     for i = 1, getn(keys) do DEFAULT_CHAT_FRAME:AddMessage(L(keys[i])) end
 end
@@ -437,6 +483,9 @@ SlashCmdList["RESPAWNTIMER"] = function(text)
         headText:SetText(L("HEADER"))
         plusText:SetText(L("TARGET_BTN"))
         msg(L("LANG"))
+    elseif cmd == "nodes" then
+        db.nodes = (db.nodes == false)
+        msg(L("NODES", onoff(db.nodes)))
     elseif cmd == "auto" then
         db.auto = (db.auto == false)
         msg(L("AUTO", onoff(db.auto)))
