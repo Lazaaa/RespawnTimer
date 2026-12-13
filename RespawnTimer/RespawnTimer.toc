@@ -1,7 +1,8 @@
 ## Interface: 11200
 ## Title: RespawnTimer
-## Notes: Countdown bars until the mobs you killed respawn. /rpt
+## Notes: Countdown bars until the mobs you killed respawn (built-in respawn times). /rpt
 ## Author: Kharon
-## Version: 1.0.1
+## Version: 1.1.0
 ## SavedVariables: RespawnTimerDB
+Data.lua
 RespawnTimer.lua

@@ -1,8 +1,9 @@
 -- RespawnTimer by Kharon (Emberveil / 1.12)
--- When you kill a mob whose respawn time you have set, a countdown bar
--- shows how long until it is back. Several timers can run at once.
+-- When you kill a mob, a countdown bar shows how long until it is back:
+-- the respawn time comes from the built-in database (pfQuest) or from your
+-- own setting (/rpt add). Several timers can run at once.
 --
--- /rpt add 5:00 Mob Name   set the respawn time of a mob (no name = your target)
+-- /rpt add 5:00 Mob Name   set your own respawn time (no name = your target)
 -- /rpt del Mob Name        forget a mob
 -- /rpt start Mob Name      start its timer now (e.g. someone else killed it)
 -- /rpt list                the mobs you set up
@@ -18,6 +19,7 @@ local MAX_BARS = 15
 
 local db
 local timers = {}        -- running: { name = , start = , duration = }
+local pending = {}       -- armed with "+ target": lower(name) -> { name, duration }
 local bars = {}
 
 local function msg(t) DEFAULT_CHAT_FRAME:AddMessage("|cffffd200RespawnTimer:|r " .. t) end
@@ -69,6 +71,19 @@ local function findMob(name)
     return nil
 end
 
+-- respawn time of a mob: your own setting first, then the built-in
+-- database (pfQuest), returns name, seconds, source ("own" / "db")
+local function respawnOf(name)
+    if not name then return nil end
+    local k, v = findMob(name)
+    if k then return k, v, "own" end
+    if RespawnTimerData then
+        local t = RespawnTimerData[name]
+        if t and t > 0 then return name, t, "db" end
+    end
+    return nil
+end
+
 ----------------------------------------------------------------------
 -- window: a header to drag, then one bar per running timer
 ----------------------------------------------------------------------
@@ -107,7 +122,7 @@ plus:SetScript("OnClick", function() SlashCmdList["RESPAWNTIMER"]("start") end)
 plus:SetScript("OnEnter", function()
     GameTooltip:SetOwner(this, "ANCHOR_RIGHT")
     GameTooltip:SetText("Start the timer of your target", 1, 0.82, 0)
-    GameTooltip:AddLine("(its respawn time must be set: /rpt add 5:00)", 0.8, 0.8, 0.8)
+    GameTooltip:AddLine("(known respawn time, or the default 5:00)", 0.8, 0.8, 0.8)
     GameTooltip:Show()
 end)
 plus:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -290,12 +305,18 @@ local function onDeath(text)
     for i = 1, getn(PATTERNS) do
         local _, _, who = string.find(text, PATTERNS[i])
         if who then
-            local name, duration = findMob(who)
             -- the same kill can come as "You have slain X" and "X dies"
             local now = GetTime()
             if lastKill and lastKill.name == who and now - lastKill.time < 1 then return end
             lastKill = { name = who, time = now }
-            if name then startTimer(name, duration) end
+            local armed = pending[lower(who)]
+            if armed then
+                pending[lower(who)] = nil
+                startTimer(armed.name, armed.duration)
+                return
+            end
+            local mob, secs, src = respawnOf(who)
+            if mob and (src == "own" or db.auto ~= false) then startTimer(mob, secs) end
             return
         end
     end
@@ -342,6 +363,9 @@ local function help()
     DEFAULT_CHAT_FRAME:AddMessage("  /rpt del Mob Name - forget a mob")
     DEFAULT_CHAT_FRAME:AddMessage("  /rpt start [Mob Name] - start its timer now (no name = your target)")
     DEFAULT_CHAT_FRAME:AddMessage("  /rpt list - the mobs you set up")
+    DEFAULT_CHAT_FRAME:AddMessage("  /rpt time [Mob Name] - the respawn time the addon knows")
+    DEFAULT_CHAT_FRAME:AddMessage("  /rpt auto - timer for every killed mob (on by default)")
+    DEFAULT_CHAT_FRAME:AddMessage("  /rpt default 5:00 - time used for mobs with no known respawn")
     DEFAULT_CHAT_FRAME:AddMessage("  /rpt clear - stop all running timers")
     DEFAULT_CHAT_FRAME:AddMessage("  /rpt show | hide | lock | reset | sound | autohide")
     DEFAULT_CHAT_FRAME:AddMessage("  Times: 300, 5:00, 1:30:00, 5m, 1h30m")
@@ -372,9 +396,20 @@ SlashCmdList["RESPAWNTIMER"] = function(text)
     elseif cmd == "start" then
         local who = rest ~= "" and rest or UnitName("target")
         if not who then msg("give a mob name or target the mob.") return end
-        local name, duration = findMob(who)
-        if not name then msg(who .. " has no respawn time yet: /rpt add 5:00 " .. who) return end
-        startTimer(name, duration)
+        local name, duration = respawnOf(who)
+        if not name then
+            -- unknown mob: the default time, set its own with /rpt add
+            name, duration = who, db.defaultTime or 300
+            msg(who .. ": no known respawn time, using " .. fmt(duration) .. " (set it: /rpt add 5:00 " .. who .. ")")
+        end
+        -- your target still alive: the countdown starts when it dies
+        local targetAlive = rest == "" and UnitExists and UnitExists("target") and not UnitIsDead("target")
+        if targetAlive then
+            pending[lower(name)] = { name = name, duration = duration }
+            msg(name .. ": the " .. fmt(duration) .. " countdown starts when it dies.")
+        else
+            startTimer(name, duration)
+        end
     elseif cmd == "list" then
         local any = false
         local k, v
@@ -383,6 +418,19 @@ SlashCmdList["RESPAWNTIMER"] = function(text)
             DEFAULT_CHAT_FRAME:AddMessage("  " .. k .. " - " .. fmt(v))
         end
         if not any then msg("no mobs yet. /rpt add 5:00 Mob Name") end
+    elseif cmd == "auto" then
+        db.auto = (db.auto == false)
+        msg("timer for every killed mob with a known respawn time: " .. (db.auto and "on" or "off"))
+    elseif cmd == "default" then
+        local d = parseTime(rest)
+        if not d or d <= 0 then msg("e.g. /rpt default 5:00") return end
+        db.defaultTime = d
+        msg("default respawn time for unknown mobs: " .. fmt(d))
+    elseif cmd == "time" then
+        local who = rest ~= "" and rest or UnitName("target")
+        local name, d, src = respawnOf(who)
+        if name then msg(name .. ": " .. fmt(d) .. (src == "own" and " (your setting)" or " (database)"))
+        else msg((who or "?") .. ": unknown") end
     elseif cmd == "clear" then
         timers = {}
         refresh()
