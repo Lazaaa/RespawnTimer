@@ -1,0 +1,64 @@
+name: Release
+
+# Every push to main: if the version in RespawnTimer.toc has no release yet,
+# zip the addon folder and publish it as release v<version>.
+# To make a new release, raise "## Version:" in RespawnTimer/RespawnTimer.toc.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "RespawnTimer/**"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        run: |
+          v=$(grep -m1 '^## Version:' RespawnTimer/RespawnTimer.toc | sed 's/^## Version:[[:space:]]*//' | tr -d '\r[:space:]')
+          if [ -z "$v" ]; then echo "No version in the TOC" >&2; exit 1; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "Version: $v"
+
+      - name: Skip if already released
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v${{ steps.version.outputs.version }}" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "v${{ steps.version.outputs.version }} is already released."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build zip
+        if: steps.check.outputs.exists == 'false'
+        run: |
+          zip -r "RespawnTimer-${{ steps.version.outputs.version }}.zip" RespawnTimer
+
+      - name: Publish release
+        if: steps.check.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${{ steps.version.outputs.version }}"
+          printf '%s\n' \
+            "Countdown bars until the mobs you killed respawn (WoW 1.12 / Emberveil)." \
+            "" \
+            "Install: extract the zip into \`Interface\\AddOns\` (it contains the \`RespawnTimer\` folder)." \
+            "" \
+            "Commands: \`/rpt\` (see the README)." > notes.md
+          gh release create "v$v" "RespawnTimer-$v.zip" \
+            --title "RespawnTimer $v" \
+            --notes-file notes.md \
+            --target "${{ github.sha }}"
